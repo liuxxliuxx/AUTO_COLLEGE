@@ -113,6 +113,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        com.upcpocket.app.smart.CampusSync.catchUp(this)
         // 系统安装页/未知来源设置返回后只查实际包版本，不依据 resultCode 猜测成功。
         AppGraph.updates.onInstallerReturn()
     }

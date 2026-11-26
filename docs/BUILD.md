@@ -2,6 +2,10 @@
 
 ## 环境
 
+本分支的课堂转写模块使用 NDK 27.2.12479018、CMake 3.22.1 和指定提交的 whisper.cpp。首次构建需访问官方源码归档，CMake 核验 SHA-256 后编译四种 Android ABI。多语言模型在运行时按需下载，固定 147951465 字节，校验 SHA-256 后才启用。源码和模型不包含学校数据。 [whisper.cpp](https://github.com/ggml-org/whisper.cpp/tree/a8d002cfd879315632a579e73f0148d06959de36) · [模型发布页](https://huggingface.co/ggerganov/whisper.cpp/blob/fb5ed9369c26eaf08392504d8446da431e0fffb9/ggml-base.bin)
+
+录音模块的 `src/main/assets/third-party/` 包含原生引擎、所用 CPU 算子及模型的版权声明和许可证。打包 APK 时一并保留。模型下载采用上述固定版本转换好的 GGML 权重。[引擎许可](../feature/recording/src/main/assets/third-party/whisper.cpp/LICENSE) · [CPU 算子署名](../feature/recording/src/main/assets/third-party/whisper.cpp/NOTICE.txt) · [模型许可](../feature/recording/src/main/assets/third-party/openai-whisper/LICENSE) · [转换模型卡](https://huggingface.co/ggerganov/whisper.cpp/blob/fb5ed9369c26eaf08392504d8446da431e0fffb9/README.md)
+
 | 项 | 版本 |
 | --- | --- |
 | Android | minSdk 31 / compileSdk 与 targetSdk 36 |

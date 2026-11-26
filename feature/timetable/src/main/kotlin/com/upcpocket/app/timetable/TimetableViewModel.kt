@@ -18,11 +18,11 @@ class TimetableViewModel(
      * Pager 预加载只允许建立页面/ViewModel，不允许在这里登录或查询课表。
      * 页面成为稳定活动页后才调用一次；重复进入 tab 不重新 open/refresh。
      */
-    fun start() {
+    fun start(online: Boolean = true) {
         if (started) return
         started = true
         operation = viewModelScope.launch {
-            service.open()
+            service.open(online)
         }
     }
 
@@ -32,9 +32,9 @@ class TimetableViewModel(
         viewModelScope.launch { service.restoreTodayFromCache() }
     }
 
-    fun selectTerm(term: TimetableTerm) = run { service.selectTerm(term) }
+    fun selectTerm(term: TimetableTerm, online: Boolean = true) = run { service.selectTerm(term, online) }
 
-    fun selectWeek(week: Int) = run { service.selectWeek(week) }
+    fun selectWeek(week: Int, online: Boolean = true) = run { service.selectWeek(week, online) }
 
     fun beginInteractiveLogin(onReady: (String?) -> Unit) {
         viewModelScope.launch {

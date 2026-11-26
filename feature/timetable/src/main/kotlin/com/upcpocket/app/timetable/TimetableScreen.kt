@@ -83,6 +83,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.upcpocket.app.plugin.ui.LocalDockClearance
 import com.upcpocket.app.plugin.ui.LocalPluginPageActive
+import com.upcpocket.app.plugin.ui.LocalCampusAccess
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.upcpocket.app.ui.components.CampusSegmentedTabs
 import com.upcpocket.app.ui.components.GlassCard
 import com.upcpocket.app.ui.components.ReorderableModuleColumn
@@ -203,8 +206,9 @@ private fun timetableModuleTestTag(module: TimetableModuleId): String =
 @Composable
 private fun TimetableActiveEffect(viewModel: TimetableViewModel) {
     val active = LocalPluginPageActive.current
-    LaunchedEffect(active, viewModel) {
-        if (active) viewModel.start()
+    val campus = LocalCampusAccess.current
+    LaunchedEffect(active, viewModel, campus) {
+        if (active) viewModel.start(campus.ready())
     }
 }
 
@@ -229,6 +233,8 @@ internal fun TimetableScreen(
     onOpenCampusLocation: ((String) -> Unit)? = null,
 ) {
     TimetableActiveEffect(viewModel)
+    val campus = LocalCampusAccess.current
+    val scope = rememberCoroutineScope()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val dockClearance = LocalDockClearance.current
     var detail by remember { mutableStateOf<TimetableMeetingSelection?>(null) }
@@ -258,7 +264,7 @@ internal fun TimetableScreen(
             detail = null
         }
     }
-    fun beginWebLogin() {
+    fun beginWebLogin() = campus.request {
         viewModel.beginInteractiveLogin { url ->
             if (url != null) {
                 loginUrl = url
@@ -372,7 +378,7 @@ internal fun TimetableScreen(
                         )
                     }
                     IconButton(
-                        onClick = viewModel::refresh,
+                        onClick = { campus.request(viewModel::refresh) },
                         enabled = !state.isBusy && !state.accountBlocked,
                     ) {
                         Icon(Icons.Filled.Refresh, contentDescription = "刷新课表")
@@ -467,7 +473,7 @@ internal fun TimetableScreen(
                                     ) {
                                         ConnectionBanner(
                                             state = state,
-                                            onRetry = viewModel::refresh,
+                                            onRetry = { campus.request(viewModel::refresh) },
                                             onOpenAccountSettings = onOpenAccountSettings,
                                             onOpenLogin = ::beginWebLogin,
                                             onOpenWebLogin = ::beginWebLogin,
@@ -484,8 +490,8 @@ internal fun TimetableScreen(
                                         // 页面以学期/周选择和周网格为主；今日课程由插件贡献到首页。
                                         TermAndWeekHeader(
                                             state = state,
-                                            onSelectTerm = viewModel::selectTerm,
-                                            onSelectWeek = viewModel::selectWeek,
+                                            onSelectTerm = { term -> scope.launch { viewModel.selectTerm(term, campus.ready()) } },
+                                            onSelectWeek = { week -> scope.launch { viewModel.selectWeek(week, campus.ready()) } },
                                         )
                                         WeekPanel(
                                             state,

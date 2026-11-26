@@ -52,7 +52,8 @@ class ServicesCatalogTest {
 
     @Test
     fun `host calendar is a study service independent of plugin entries`() {
-        val calendar = OfficialWebCatalog.serviceLinksFor(UiCategory.STUDY).single()
+        val calendar = OfficialWebCatalog.serviceLinksFor(UiCategory.STUDY)
+            .single { it.serviceId == OfficialWebCatalog.CALENDAR_SERVICE_ID }
 
         assertEquals(OfficialWebCatalog.CALENDAR_SERVICE_ID, calendar.serviceId)
         assertEquals("https://jwc.upc.edu.cn/603/list.htm", calendar.url)
@@ -145,6 +146,8 @@ class ServicesCatalogTest {
             "学院官网" to "official.schools",
             "唐岛湾剩余电量" to "official.power_tangdaowan",
             "古镇口电费" to "official.power_guzhenkou",
+            "i石大" to "wechat.campus_id",
+            "酷学途" to "wechat.kuxuetu",
         )
         val browserLinks = OfficialWebCatalog.all.filter { it.serviceId != null }
 

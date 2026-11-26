@@ -1,6 +1,10 @@
 package com.upcpocket.app.todo.data
 
 import androidx.room.withTransaction
+import com.upcpocket.app.todo.SmartTodoItem
+import com.upcpocket.app.todo.TodoCategory
+import com.upcpocket.app.todo.TodoSource
+import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -68,6 +72,69 @@ class TodoRepository private constructor(
 
     suspend fun byId(id: String): TodoTask? = dao.byId(id)?.toDomain()
 
+    internal suspend fun mergeImports(
+        owner: String?, source: TodoSource, scope: String, items: List<SmartTodoItem>,
+        replace: Boolean, now: Long, isCurrent: () -> Boolean,
+    ): Set<String> = inTransaction {
+        check(isCurrent())
+        require((source == TodoSource.QQ) == (owner == null) && owner?.isBlank() != true)
+        require(scope.isNotBlank() && items.all { it.externalId.isNotBlank() && it.title.isNotBlank() })
+        val imports = checkNotNull(database).importDao()
+        val existing = imports.forScope(owner.orEmpty(), source.name, scope).associateBy { it.externalId }.toMutableMap()
+        val changed = mutableSetOf<String>()
+        for (item in items.distinctBy { it.externalId }) {
+            val key = existing.remove(item.externalId)
+            if (key == null) {
+                // A scope is one QQ conversation. Keep its open action across system updates.
+                val prior = if (source == TodoSource.QQ) existing.values.maxByOrNull {
+                    it.externalId.substringBefore(':').toLongOrNull() ?: 0
+                } else null
+                val at = item.externalId.substringBefore(':').toLongOrNull() ?: 0
+                if (prior != null && at <= (prior.externalId.substringBefore(':').toLongOrNull() ?: 0)) continue
+                val open = prior?.let { byId(it.taskId) }?.takeUnless { it.completed }
+                if (open != null) {
+                    imports.delete(open.id)
+                    imports.insert(TodoImport(owner.orEmpty(), source.name, scope, item.externalId, open.id))
+                    continue
+                }
+                val id = UUID.randomUUID().toString()
+                imports.insert(TodoImport(owner.orEmpty(), source.name, scope, item.externalId, id))
+                insertWithImportance(
+                    TodoTask(id, item.title, false, now, now, null, null, null, 1,
+                        dueAt = item.dueAt, category = item.category, imported = true, schoolOwner = owner),
+                    TodoImportance.NORMAL,
+                )
+                changed += id
+            } else {
+                val task = byId(key.taskId) ?: continue
+                if (!task.completed && (task.title != item.title || task.category != item.category || task.dueAt != item.dueAt)) {
+                    insert(task.copy(title = item.title, category = item.category, dueAt = item.dueAt,
+                        updatedAt = now, revision = task.revision + 1))
+                    changed += task.id
+                }
+            }
+        }
+        if (replace) for (key in existing.values) {
+            val task = byId(key.taskId) ?: continue
+            if (!task.completed) {
+                deleteWithOrder(key.taskId)
+                imports.delete(key.taskId)
+                changed += key.taskId
+            }
+        }
+        check(isCurrent())
+        changed
+    }
+
+    internal suspend fun clearSchoolImports(): List<String> = inTransaction {
+        val imports = checkNotNull(database).importDao()
+        imports.schoolImports().map { key ->
+            deleteWithOrder(key.taskId)
+            imports.delete(key.taskId)
+            key.taskId
+        }
+    }
+
     suspend fun importanceOf(id: String): TodoImportance =
         TodoImportance.fromStorage(orderDao?.orderFor(id)?.importance)
 
@@ -120,6 +187,7 @@ class TodoRepository private constructor(
         firedAt: Long?,
         now: Long,
         importance: TodoImportance,
+        category: TodoCategory? = null,
     ): TodoTask? = inTransaction {
         if (dao.updateContent(id, title, reminderAt, firedAt, dueAt, now) == 0) {
             return@inTransaction null
@@ -134,7 +202,10 @@ class TodoRepository private constructor(
                 ),
             )
         }
-        dao.byId(id)?.toDomain()
+        val saved = dao.byId(id)?.toDomain() ?: return@inTransaction null
+        if (category == null || saved.category == category) saved else {
+            saved.copy(category = category).also { insert(it) }
+        }
     }
 
     /** Legacy edit path: update reminder content without clearing a deadline it cannot express. */
@@ -330,6 +401,7 @@ class TodoRepository private constructor(
     suspend fun restoreWithOrder(deleted: TodoDeletedTask, now: Long): TodoTask? =
         inTransaction {
             if (dao.byId(deleted.task.id) != null) return@inTransaction null
+            if (deleted.task.imported && database?.importDao()?.containsTask(deleted.task.id) != true) return@inTransaction null
             val restored = deleted.task.copy(
                 revision = deleted.task.revision + 1,
                 updatedAt = now,

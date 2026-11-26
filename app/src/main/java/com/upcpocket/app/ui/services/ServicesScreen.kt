@@ -47,7 +47,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
@@ -75,6 +74,7 @@ import com.upcpocket.app.ui.nav.filledIcon
 import com.upcpocket.app.ui.official.WeChatReservationHandoffDialog
 import com.upcpocket.app.ui.official.OfficialLink
 import com.upcpocket.app.ui.official.OfficialWebCatalog
+import com.upcpocket.app.ui.official.rememberOfficialAction
 
 private enum class ServiceFilterTab(val label: String, val category: UiCategory? = null) {
     ALL("全部"),
@@ -99,10 +99,10 @@ fun ServicesScreen(
     onOpenOfficialWeb: () -> Unit,
     onOpenLearningPlatforms: () -> Unit = {},
 ) {
-    val context = LocalContext.current
     val dockClearance = LocalDockClearance.current
     var query by rememberSaveable { mutableStateOf("") }
     var selectedFilterName by rememberSaveable { mutableStateOf(ServiceFilterTab.ALL.name) }
+    val openOfficial = rememberOfficialAction()
     var weChatHandoffLink by remember { mutableStateOf<OfficialLink?>(null) }
     val selectedFilter = ServiceFilterTab.entries.firstOrNull { it.name == selectedFilterName }
         ?: ServiceFilterTab.ALL
@@ -297,7 +297,7 @@ fun ServicesScreen(
                                     subtitle = "${link.group} · ${link.subtitle}",
                                     icon = link.icon,
                                     onClick = {
-                                        OfficialWebCatalog.activate(context, link) {
+                                        openOfficial(link) {
                                             weChatHandoffLink = it
                                         }
                                     },

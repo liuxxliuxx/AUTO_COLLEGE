@@ -15,6 +15,9 @@ data class TodoTaskEntity(
     val reminderFiredAt: Long?,
     val revision: Int,
     val dueAt: Long? = null,
+    val category: String? = null,
+    @androidx.room.ColumnInfo(defaultValue = "0") val imported: Boolean = false,
+    val schoolOwner: String? = null,
 )
 
 fun TodoTaskEntity.toDomain(): TodoTask = TodoTask(
@@ -28,6 +31,9 @@ fun TodoTaskEntity.toDomain(): TodoTask = TodoTask(
     reminderFiredAt = reminderFiredAt,
     revision = revision,
     dueAt = dueAt,
+    category = com.upcpocket.app.todo.TodoCategory.entries.firstOrNull { it.name == category },
+    imported = imported,
+    schoolOwner = schoolOwner,
 )
 
 fun TodoTask.toEntity(): TodoTaskEntity = TodoTaskEntity(
@@ -41,4 +47,7 @@ fun TodoTask.toEntity(): TodoTaskEntity = TodoTaskEntity(
     reminderFiredAt = reminderFiredAt,
     revision = revision,
     dueAt = dueAt,
+    category = category?.name,
+    imported = imported,
+    schoolOwner = schoolOwner,
 )

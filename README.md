@@ -18,6 +18,12 @@
 
 ## 主要功能
 
+此仓库的 Android 开发版新增「首页 → 设置 → 智能校园」。课表每天同步，校园卡每 12 小时查询，余额低于 30 元时提醒。开启智慧树同步后，首次按提示完成机构验证，之后每 12 小时读取支持课程的作业和考试。QQ 聊天通知可按会话生成「回消息」待办。上方的 2.1.0 下载链接属于上游已发布版本。
+
+课堂录音每天在课前点一次「准备今天录音」。请先确认课堂允许录音，再授予麦克风及通知权限。锁屏后服务按已同步课时录制，下课自动保存。录音页可播放、回听识别到的考试安排，确认日期不明确的待办。离线转写模型在手机上单独下载，约 148 MB。
+
+校外使用受限服务时按提示打开学校的「安全接入」，需要动态码时在客户端完成验证。微信服务新增「i石大电子身份卡」与「酷学途」。未设置微信移动应用 AppID 时，可在系统无障碍设置启用「校园入口导航」以打开目标小程序。
+
 | 功能 | 可以做什么 |
 | --- | --- |
 | 课表与学习 | 在首页看今日课程，在课表页看一周。已同步的课表可离线查看。服务页集中提供学习平台和教务网页入口。 |
@@ -48,6 +54,8 @@ Android 版使用 Kotlin、Jetpack Compose、Room 和 WorkManager。 [构建指�
 ## 许可与致谢
 
 项目基于 ZZUPocket 演进，保留上游版权与 MIT 许可证。 [ZZUPocket](https://github.com/3beuml/ZZUPocket) · [MIT 许可证](LICENSE) · [Android 技能来源与许可](docs/android-skills.md)
+
+本机课堂转写使用 whisper.cpp 与 OpenAI Whisper 多语言 base 模型，两者按 MIT 许可提供。模型按需下载。[引擎许可证](feature/recording/src/main/assets/third-party/whisper.cpp/LICENSE) · [模型许可证](feature/recording/src/main/assets/third-party/openai-whisper/LICENSE)
 
 校园地图及派生路网使用 © OpenStreetMap contributors 数据，按 ODbL 1.0 分发。 [地图数据来源与许可](docs/adr/007-offline-campus-navigation.md)
 

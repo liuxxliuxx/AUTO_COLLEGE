@@ -23,6 +23,38 @@
   },
   "entries": [
     {
+      "id": "campus_ssl_vpn",
+      "name": "学校 SSL VPN（安全接入）",
+      "campus": null,
+      "urls": ["https://sslvpn.upc.edu.cn", "https://vpn.upc.edu.cn"],
+      "official_source": "https://appnic.upc.edu.cn/2026/0106/c25390a278486/page.htm",
+      "wifi_source": "https://app.upc.edu.cn/wap/material?id=11546",
+      "android_package": "com.topsec.topsap",
+      "authentication": "学工号及学校微信企业号动态码，在安全接入客户端验证",
+      "integration": "campus_network_gate",
+      "tls_probe": "jwxt.upc.edu.cn:443"
+    },
+    {
+      "id": "wechat_campus_id",
+      "name": "i石大电子身份卡",
+      "campus": null,
+      "url": "https://app.upc.edu.cn/guide/wap/default/detail?id=123",
+      "official_source": "学校服务指南的微信小程序码",
+      "wechat_original_id": "gh_7ca6b1365b77",
+      "requires_campus_network": true,
+      "integration": "wechat_mini_program"
+    },
+    {
+      "id": "wechat_kuxuetu",
+      "name": "酷学途",
+      "campus": null,
+      "url": "https://cj.upc.edu.cn/_t1048/2018/0603/c3727a154601/pagem.htm",
+      "official_source": "储建学院关于进一步加强课堂考勤工作的通知",
+      "wechat_original_id": "gh_e0cc9df9a54e",
+      "requires_campus_network": false,
+      "integration": "wechat_mini_program"
+    },
+    {
       "id": "academic_calendar",
       "name": "校历（教务处）",
       "campus": null,

@@ -31,6 +31,60 @@ class TodoRepositoryTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
 
     @Test
+    fun chatNotificationsKeepOneOpenActionAndOnlyReopenOnNewActivity() = runBlocking {
+        val db = inMemory()
+        try {
+            val repo = TodoRepository(db)
+            suspend fun notify(at: Long) {
+                val item = com.upcpocket.app.todo.SmartTodoItem("$at:id", com.upcpocket.app.todo.TodoCategory.REPLY, "回复小组")
+                repo.mergeImports(null, com.upcpocket.app.todo.TodoSource.QQ, "chat", listOf(item), false, at, { true })
+            }
+            notify(10)
+            val first = repo.all().single()
+            notify(11)
+            assertEquals(first.id, repo.all().single().id)
+            repo.setCompleted(first.id, true, 12)
+            notify(11)
+            assertTrue(repo.all().single().completed)
+            notify(13)
+            val second = repo.all().single { !it.completed }
+            repo.delete(second.id)
+            notify(13)
+            notify(10)
+            assertTrue(repo.all().single().completed)
+            notify(14)
+            assertEquals(1, repo.all().count { !it.completed })
+        } finally { db.close() }
+    }
+
+    @Test
+    fun importedTasksDeduplicateEditsAndDeletionsAndCleanOnlySchoolData() = runBlocking {
+        val db = inMemory()
+        try {
+            val repo = TodoRepository(db)
+            val first = com.upcpocket.app.todo.SmartTodoItem("one", com.upcpocket.app.todo.TodoCategory.EXAM, "考试", 120L)
+            suspend fun sync(rows: List<com.upcpocket.app.todo.SmartTodoItem>) = repo.mergeImports(
+                "owner", com.upcpocket.app.todo.TodoSource.ZHIHUISHU, "course", rows, true, 100L, { true },
+            )
+            sync(listOf(first))
+            val row = repo.all().single()
+            assertTrue(sync(listOf(first)).isEmpty())
+            sync(listOf(first.copy(dueAt = 140)))
+            assertEquals(140L, repo.byId(row.id)?.dueAt)
+            val deleted = repo.deleteWithOrder(row.id)!!
+            sync(listOf(first))
+            assertTrue(repo.all().isEmpty())
+            repo.mergeImports(null, com.upcpocket.app.todo.TodoSource.QQ, "chat",
+                listOf(first.copy(category = com.upcpocket.app.todo.TodoCategory.REPLY)), false, 140L, { true })
+            repo.clearSchoolImports()
+            assertNull(repo.restoreWithOrder(deleted, 200))
+            assertEquals(com.upcpocket.app.todo.TodoCategory.REPLY, repo.all().single().category)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun `crud and revision guarded reminder actions stay consistent`() = runBlocking {
         val db = inMemory()
         val repository = TodoRepository(db)
@@ -412,6 +466,7 @@ class TodoRepositoryTest {
                 TodoDatabase.MIGRATION_1_2,
                 TodoDatabase.MIGRATION_2_3,
                 TodoDatabase.MIGRATION_3_4,
+                TodoDatabase.MIGRATION_4_5,
             )
             .allowMainThreadQueries()
             .build()
@@ -444,7 +499,7 @@ class TodoRepositoryTest {
         createVersionDatabase(name, version = 2, rows = legacyTasks)
 
         val migrated = Room.databaseBuilder(context, TodoDatabase::class.java, name)
-            .addMigrations(TodoDatabase.MIGRATION_2_3, TodoDatabase.MIGRATION_3_4)
+            .addMigrations(TodoDatabase.MIGRATION_2_3, TodoDatabase.MIGRATION_3_4, TodoDatabase.MIGRATION_4_5)
             .allowMainThreadQueries()
             .build()
         try {
@@ -493,7 +548,7 @@ class TodoRepositoryTest {
         )
 
         val migrated = Room.databaseBuilder(context, TodoDatabase::class.java, name)
-            .addMigrations(TodoDatabase.MIGRATION_3_4)
+            .addMigrations(TodoDatabase.MIGRATION_3_4, TodoDatabase.MIGRATION_4_5)
             .allowMainThreadQueries()
             .build()
         try {

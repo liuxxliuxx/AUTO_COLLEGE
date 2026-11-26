@@ -1,5 +1,7 @@
 package com.upcpocket.app.ui.todo
 
+import com.upcpocket.app.todo.TodoCategory
+
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -112,6 +114,9 @@ fun TodoEditorSheet(
             if (initialTask == null || !supportsOrdering) TodoImportance.NORMAL else null,
         )
     }
+    var category by rememberSaveable(initialTask?.id) {
+        mutableStateOf(initialTask?.category ?: if (initialTask == null) TodoCategory.HOMEWORK else null)
+    }
     var importanceLoaded by remember(initialTask?.id) {
         mutableStateOf(initialTask == null || !supportsOrdering)
     }
@@ -169,6 +174,10 @@ fun TodoEditorSheet(
                     reminderAt == baselineReminderAt &&
                     dueAt == baselineDueAt
                 val saved = when {
+                    initialTask == null && store.supportsCategories && category != null -> {
+                        store.addCategorized(trimmed, reminderAt, dueAt, selectedImportance, requireNotNull(category))
+                        true
+                    }
                     initialTask == null && supportsOrdering -> {
                         store.add(trimmed, reminderAt, dueAt, selectedImportance)
                         true
@@ -177,8 +186,11 @@ fun TodoEditorSheet(
                         store.add(trimmed, reminderAt, dueAt)
                         true
                     }
-                    supportsOrdering && contentUnchanged ->
+                    supportsOrdering && contentUnchanged && category == initialTask.category ->
                         store.setImportance(initialTask.id, selectedImportance)
+                    store.supportsCategories && category != null -> store.editCategorized(
+                        initialTask.id, trimmed, reminderAt, dueAt, selectedImportance, requireNotNull(category),
+                    )
                     supportsOrdering -> store.edit(
                         initialTask.id,
                         trimmed,
@@ -276,6 +288,20 @@ fun TodoEditorSheet(
                 ),
             )
 
+            if (store.supportsCategories) {
+                Text("分类", style = MaterialTheme.typography.titleSmall)
+                com.upcpocket.app.ui.components.CampusSegmentedTabs(
+                    tabs = if (initialTask != null && initialTask.category == null) {
+                        listOf("未分类") + TodoCategory.entries.map { it.label }
+                    } else TodoCategory.entries.map { it.label },
+                    selectedIndex = (category?.ordinal ?: -1) + if (initialTask != null && initialTask.category == null) 1 else 0,
+                    onSelect = { index ->
+                        category = TodoCategory.entries.getOrNull(index - if (initialTask != null && initialTask.category == null) 1 else 0)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !saving && initialTask?.imported != true,
+                )
+            }
             if (supportsOrdering) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("重要程度", style = MaterialTheme.typography.titleSmall)

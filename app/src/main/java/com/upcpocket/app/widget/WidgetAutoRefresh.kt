@@ -1,10 +1,8 @@
 package com.upcpocket.app.widget
 
 import android.content.Context
-import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -27,20 +25,8 @@ object WidgetAutoRefresh {
         val appContext = context.applicationContext
         runCatching {
             val work = WorkManager.getInstance(appContext)
-            if (hasWidgets(appContext, WidgetKind.CARD) && AppGraph.cardServiceOrNull != null) {
-                // PeriodicWork's first run is immediate when connected, so adding a
-                // widget does not also enqueue a duplicate one-shot balance request.
-                work.enqueueUniquePeriodicWork(
-                    CARD_WORK_NAME,
-                    ExistingPeriodicWorkPolicy.KEEP,
-                    PeriodicWorkRequestBuilder<WidgetRefreshWorker>(INTERVAL_MINUTES, TimeUnit.MINUTES)
-                        .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-                        .setInputData(workDataOf(WidgetWork.KEY_KIND to WidgetKind.CARD.key, KEY_AUTOMATIC to true))
-                        .build(),
-                )
-            } else {
-                work.cancelUniqueWork(CARD_WORK_NAME)
-            }
+            // The account-scoped 12-hour sync also feeds all card widgets.
+            work.cancelUniqueWork(CARD_WORK_NAME)
             if (hasWidgets(appContext, WidgetKind.TIMETABLE) && AppGraph.timetableServiceOrNull != null) {
                 work.enqueueUniquePeriodicWork(
                     TIMETABLE_WORK_NAME,

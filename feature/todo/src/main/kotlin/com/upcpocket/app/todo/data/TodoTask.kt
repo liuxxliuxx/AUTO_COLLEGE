@@ -18,4 +18,7 @@ data class TodoTask(
     val revision: Int,
     /** Optional deadline instant; independent from the reminder schedule. */
     val dueAt: Long? = null,
+    val category: com.upcpocket.app.todo.TodoCategory? = null,
+    val imported: Boolean = false,
+    val schoolOwner: String? = null,
 )

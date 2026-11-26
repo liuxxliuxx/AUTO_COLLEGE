@@ -76,6 +76,7 @@ fun SettingsScreen(
     onOpenWidgets: () -> Unit,
     onOpenOfficialWeb: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenSmartCampus: () -> Unit = {},
 ) {
     Scaffold(
         containerColor = com.upcpocket.app.ui.theme.appScaffoldContainerColor(),
@@ -119,6 +120,12 @@ fun SettingsScreen(
                 }
                 GlassCard(Modifier.fillMaxWidth()) {
                     Column {
+                        SettingsNavigationRow(
+                            title = "智能校园",
+                            icon = Icons.Outlined.CalendarMonth,
+                            onClick = onOpenSmartCampus,
+                        )
+                        SettingsDivider()
                         SettingsNavigationRow(
                             title = "桌面组件",
                             icon = Icons.Outlined.Widgets,

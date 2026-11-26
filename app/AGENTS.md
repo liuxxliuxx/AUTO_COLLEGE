@@ -16,11 +16,13 @@
 | [TimetableWidgetTicker.kt](src/main/java/com/upcpocket/app/widget/TimetableWidgetTicker.kt) | 一次性本地时刻边界重绘，不联网 |
 | [TodoWidgetProvider.kt](src/main/java/com/upcpocket/app/widget/TodoWidgetProvider.kt) / [TodoWidgetCompleteReceiver.kt](src/main/java/com/upcpocket/app/widget/TodoWidgetCompleteReceiver.kt) | 待办组件与私有 revision 条件完成入口 |
 | [TodoWidgetTicker.kt](src/main/java/com/upcpocket/app/widget/TodoWidgetTicker.kt) | 截止、设备本地午夜与有界恢复，只读本机待办 |
-| [WidgetAutoRefresh.kt](src/main/java/com/upcpocket/app/widget/WidgetAutoRefresh.kt) | 按组件存在情况维护校园卡联网/课表本地 30 分钟周期，重绘不重置周期 |
+| [WidgetAutoRefresh.kt](src/main/java/com/upcpocket/app/widget/WidgetAutoRefresh.kt) | 按组件存在情况维护课表本地重绘；校园卡和课表联网周期由 [CampusSync](src/main/java/com/upcpocket/app/smart/CampusSync.kt) 维护 |
 | [WidgetTimeReceiver.kt](src/main/java/com/upcpocket/app/widget/WidgetTimeReceiver.kt) | 非导出系统时间、时区、开机与包更新恢复，只排本地任务和重建调度 |
 | [UpdateRepository.kt](src/main/java/com/upcpocket/app/update/UpdateRepository.kt) | 已签清单获取与更新流程；其余步骤在同包 |
 
 ## 独有约束
+
+- AUTO_COLLEGE 的每日课表和半日余额任务独立于桌面组件，访问前检查校园网络，提交前核对账号代次。下述 2.0.7 的余额周期仅为上游历史。课堂录音由当日用户操作启动；定时后台任务不得启动麦克风。见 [ADR 011](../docs/adr/011-smart-campus.md)。
 
 - 业务只取得注入的窄接口；不要把 AppGraph 传给 feature 或把业务协议搬进宿主。新增插件同时检查 Gradle、装配、UI 贡献和缺插件路径。
 - 能力从最终 `activePlugins` 解析；Provider、Worker、Service 和深链必须承受插件不可用，不能绕过停用状态直接创建业务实现。debug 快速暴露装配错误；release 隔离失败插件。

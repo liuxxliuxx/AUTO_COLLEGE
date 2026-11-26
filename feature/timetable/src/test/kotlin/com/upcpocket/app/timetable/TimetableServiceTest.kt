@@ -617,6 +617,17 @@ class TimetableServiceTest {
     }
 
     @Test
+    fun backgroundSyncPreservesHistoricalWeekAndUpdatesCurrentCache() = runTest {
+        val transport = ProgrammedTransport(indexAndWeekHandler())
+        val service = service(transport)
+        service.open()
+        service.selectWeek(9)
+        assertEquals(8, service.syncCurrentWeek()?.week)
+        assertEquals(9, service.state.value.selectedWeek)
+        assertEquals("8", weekFromBody(transport.lastPost()))
+    }
+
+    @Test
     fun refreshKeepsExplicitHistoricalWeekWhenIndexMovesOn() = runTest {
         var serverWeek = 8
         val transport = ProgrammedTransport { request ->

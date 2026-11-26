@@ -177,7 +177,7 @@ class TimetableService(
      * 旧缓存里的 currentWeek/currentTerm 只用于离线呈现，不能当作学校现状；
      * 在线 index 失败时保留缓存并明确标为历史。
      */
-    suspend fun open() {
+    suspend fun open(online: Boolean = true) {
         val binding = bindingOrNull() ?: return publishAccountState()
         val diagnosticOperation = Diagnostics.beginOperation()
         operationMutex.withLock {
@@ -197,7 +197,7 @@ class TimetableService(
                 applySelectionLocked(cached)
                 true
             }
-            if (applied) {
+            if (applied && online) {
                 loadIndexLocked(binding, selectionEpoch.get(), diagnosticOperation)
             }
         }
@@ -221,6 +221,51 @@ class TimetableService(
      * 正在查看的学期/周。账号启动恢复有界等待；缓存磁盘读取在 IO dispatcher 完成。
      */
     suspend fun refreshToday() = restoreTodayFromCache()
+
+    /** Read one locally cached day without selecting or fetching a week. */
+    suspend fun cachedClasses(date: LocalDate): List<ClassOccurrence> {
+        val binding = bindingOrNull() ?: return emptyList()
+        val epoch = businessEpoch.get()
+        val cache = loadCache(binding.accountId.value)
+        val week = (findCachedWeekCoveringDate(cache, date) as? CachedWeekCoverage.Found)?.week
+        return if (isBindingCurrent(binding) && businessEpoch.get() == epoch) {
+            week?.occurrences().orEmpty().filter { it.date == date }
+        } else emptyList()
+    }
+
+    /** A successful result covers a whole school week, including an explicitly empty week. */
+    suspend fun syncCurrentWeek(): TimetableWeek? = try {
+        fetchCurrentWeek()
+    } catch (failure: ServiceFailure) {
+        throw TimetableSyncException(failure.connection)
+    }
+
+    private suspend fun fetchCurrentWeek(): TimetableWeek? = operationMutex.withLock {
+        val binding = bindingOrNull() ?: return@withLock null
+        val epoch = businessEpoch.get()
+        val date = todayProvider()
+        val op = Diagnostics.beginOperation()
+        val index = withSession(binding, false, op.id, DiagnosticPhase.INDEX, op) { cookies ->
+            api.getIndex(cookies, op.id, op)
+        }
+        val term = index.current() ?: return@withLock null
+        val number = index.currentWeek?.takeIf { it in 1..term.totalWeeks } ?: return@withLock null
+        if (!isBindingCurrent(binding) || epoch != businessEpoch.get()) return@withLock null
+        val fresh = withSession(binding, false, op.id, DiagnosticPhase.WEEK, op) { cookies ->
+            api.getWeek(cookies, term, number, op.id, op)
+        }.copy(fetchedAtEpochMillis = clock())
+        if (!fresh.complete || date !in fresh.dates) return@withLock null
+        commitMutex.withLock commit@{
+            if (!isBindingCurrent(binding) || epoch != businessEpoch.get() || date != todayProvider()) return@commit null
+            if (!withContext(ioDispatcher) { cacheStore.save(binding.accountId.value, index, fresh, clock()) }) return@commit null
+            widgetCacheEpoch.incrementAndGet()
+            val viewing = _state.value
+            if (viewing.selectedYear == term.year && viewing.selectedTerm == term.term && viewing.selectedWeek == number) {
+                publishWeekLocked(fresh)
+            }
+            fresh
+        }
+    }
 
     suspend fun restoreTodayFromCache() {
         if (account.state.value.status == SchoolAccountStatus.LOADING) {
@@ -888,7 +933,7 @@ class TimetableService(
         }
     }
 
-    suspend fun selectTerm(term: TimetableTerm) {
+    suspend fun selectTerm(term: TimetableTerm, online: Boolean = true) {
         val binding = bindingOrNull() ?: return publishAccountState()
         val diagnosticOperation = Diagnostics.beginOperation()
         selectionEpoch.incrementAndGet()
@@ -925,7 +970,7 @@ class TimetableService(
                     publishCachedWeekLocked(cachedWeek)
                 }
             }
-            if (committed && cached.week(term, week) == null) {
+            if (online && committed && cached.week(term, week) == null) {
                 loadWeekLocked(
                     binding = binding,
                     term = term,
@@ -939,7 +984,7 @@ class TimetableService(
         }
     }
 
-    suspend fun selectWeek(week: Int) {
+    suspend fun selectWeek(week: Int, online: Boolean = true) {
         val binding = bindingOrNull() ?: return publishAccountState()
         val term = selectedTermLocked() ?: return
         if (week !in 1..term.totalWeeks) return
@@ -973,7 +1018,7 @@ class TimetableService(
                     publishCachedWeekLocked(cachedWeek)
                 }
             }
-            if (committed && cachedWeek == null) {
+            if (online && committed && cachedWeek == null) {
                 loadWeekLocked(
                     binding = binding,
                     term = term,

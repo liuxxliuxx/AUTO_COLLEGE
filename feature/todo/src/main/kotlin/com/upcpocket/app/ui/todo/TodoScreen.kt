@@ -658,6 +658,7 @@ private fun TodoRow(
                 },
                 textDecoration = if (completed) TextDecoration.LineThrough else null,
             )
+            task.category?.let { Text(it.label, style = MaterialTheme.typography.labelSmall) }
             if (importance != TodoImportance.NORMAL) {
                 Text(
                     text = if (importance == TodoImportance.HIGH) {

@@ -24,6 +24,7 @@ import com.upcpocket.app.ui.components.GlassCard
 import com.upcpocket.app.ui.components.GlassIconButton as IconButton
 import com.upcpocket.app.ui.components.NavigationRow
 import com.upcpocket.app.ui.official.OfficialWebCatalog
+import com.upcpocket.app.ui.official.rememberOfficialAction
 
 /**
  * 学习平台聚合页。
@@ -35,6 +36,7 @@ import com.upcpocket.app.ui.official.OfficialWebCatalog
 @Composable
 fun LearningPlatformsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val openCampusPage = rememberOfficialAction()
 
     Scaffold(
         containerColor = com.upcpocket.app.ui.theme.appScaffoldContainerColor(),
@@ -72,7 +74,10 @@ fun LearningPlatformsScreen(onBack: () -> Unit) {
                                 title = link.title,
                                 subtitle = link.subtitle,
                                 icon = link.icon,
-                                onClick = { OfficialWebCatalog.open(context, link) },
+                                onClick = {
+                                    if (link == LearningPlatformCatalog.cloudClassroom) openCampusPage(link) {}
+                                    else OfficialWebCatalog.open(context, link)
+                                },
                             )
                             if (index != section.links.lastIndex) {
                                 HorizontalDivider(

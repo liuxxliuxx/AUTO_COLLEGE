@@ -1,0 +1,5 @@
+The ggml CPU implementation in ggml/src/ggml-cpu/ops.cpp includes the
+following attribution. The MIT license text is in the accompanying LICENSE.
+
+// YaRN algorithm based on LlamaYaRNScaledRotaryEmbedding.py from https://github.com/jquesnelle/yarn
+// MIT licensed. Copyright (c) 2023 Jeffrey Quesnelle and Bowen Peng.

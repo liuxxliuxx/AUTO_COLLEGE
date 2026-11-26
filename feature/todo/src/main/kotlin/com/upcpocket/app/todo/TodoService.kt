@@ -27,11 +27,25 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 interface TodoStore {
+    fun bindSchoolOwner(owners: Flow<String?>, current: () -> String?) = Unit
+    val supportsCategories: Boolean get() = false
+    suspend fun importItems(owner: String?, source: TodoSource, scope: String, items: List<SmartTodoItem>,
+        replace: Boolean = false, isCurrent: () -> Boolean = { true }): Boolean = false
+
+    suspend fun clearSchoolImports() = Unit
+
+    suspend fun addCategorized(title: String, reminderAt: Long?, dueAt: Long?, importance: TodoImportance,
+        category: TodoCategory): TodoTask = add(title, reminderAt, dueAt, importance)
+    suspend fun editCategorized(id: String, title: String, reminderAt: Long?, dueAt: Long?, importance: TodoImportance,
+        category: TodoCategory): Boolean = edit(id, title, reminderAt, dueAt, importance)
     val tasks: Flow<List<TodoTask>>
     val pendingOpenTask: StateFlow<String?>
     val pendingCreateRequest: StateFlow<String?> get() = EMPTY_PENDING_CREATE_REQUEST
@@ -220,10 +234,45 @@ class TodoService internal constructor(
     private val createRequestId = MutableStateFlow<String?>(null)
     private var restored = false
     private var restoreFailed = false
+    @Volatile private var currentOwner: () -> String? = { null }
+    private val ownerStreams = MutableStateFlow<Flow<String?>>(flowOf(null))
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val owners = ownerStreams.flatMapLatest { it }
+    private fun visible(task: TodoTask): Boolean = task.schoolOwner == null || task.schoolOwner == currentOwner()
+    override fun bindSchoolOwner(owners: Flow<String?>, current: () -> String?) {
+        currentOwner = current
+        ownerStreams.value = owners
+    }
 
-    override val tasks: Flow<List<TodoTask>> get() = repository.tasks
-    override val snapshot: Flow<TodoSnapshot> get() = repository.snapshot
+    override val tasks: Flow<List<TodoTask>> get() = combine(repository.tasks, owners) { rows, _ -> rows.filter(::visible) }
+    override val snapshot: Flow<TodoSnapshot> get() = combine(repository.snapshot, owners) { value, _ ->
+        value.copy(tasks = value.tasks.filter(::visible))
+    }
     override val supportsOrdering: Boolean get() = true
+    override val supportsCategories: Boolean get() = true
+
+    override suspend fun importItems(owner: String?, source: TodoSource, scope: String, items: List<SmartTodoItem>,
+        replace: Boolean, isCurrent: () -> Boolean): Boolean = mutex.withLock {
+        val authorized = { isCurrent() && (owner == null || currentOwner() == owner) }
+        if (!authorized()) return@withLock false
+        val changed = repository.mergeImports(owner, source, scope, items, replace, clock(), authorized)
+        for (id in changed) {
+            alarms.cancel(id)
+            notifier.cancel(id)
+            repository.byId(id)?.let { if (!it.completed && it.reminderAt != null) reconcileLocked(it) }
+        }
+        if (changed.isNotEmpty()) notifyTasksChangedSafely()
+        true
+    }
+
+    override suspend fun clearSchoolImports(): Unit = mutex.withLock {
+        val ids = repository.clearSchoolImports()
+        for (id in ids) {
+            alarms.cancel(id)
+            notifier.cancel(id)
+        }
+        if (ids.isNotEmpty()) notifyTasksChangedSafely()
+    }
     override val pendingOpenTask: StateFlow<String?> = openTaskId.asStateFlow()
     override val pendingCreateRequest: StateFlow<String?> = createRequestId.asStateFlow()
 
@@ -245,7 +294,14 @@ class TodoService internal constructor(
         reminderAt: Long?,
         dueAt: Long?,
         importance: TodoImportance,
-    ): TodoTask = mutex.withLock {
+    ): TodoTask = addInternal(title, reminderAt, dueAt, importance, null)
+
+    override suspend fun addCategorized(title: String, reminderAt: Long?, dueAt: Long?,
+        importance: TodoImportance, category: TodoCategory): TodoTask =
+        addInternal(title, reminderAt, dueAt, importance, category)
+
+    private suspend fun addInternal(title: String, reminderAt: Long?, dueAt: Long?, importance: TodoImportance,
+        category: TodoCategory?): TodoTask = mutex.withLock {
         val normalized = title.trim()
         require(normalized.isNotEmpty()) { "待办标题不能为空" }
         val now = clock()
@@ -260,6 +316,7 @@ class TodoService internal constructor(
             reminderFiredAt = null,
             revision = 1,
             dueAt = dueAt,
+            category = category,
         )
         repository.insertWithImportance(task, importance)
         notifyTasksChangedSafely()
@@ -297,7 +354,12 @@ class TodoService internal constructor(
     }
 
     override suspend fun setImportance(id: String, importance: TodoImportance): Boolean =
-        mutex.withLock { repository.setImportance(id, importance) }
+        mutex.withLock { repository.byId(id)?.let(::visible) == true && repository.setImportance(id, importance) }
+
+    override suspend fun editCategorized(id: String, title: String, reminderAt: Long?, dueAt: Long?,
+        importance: TodoImportance, category: TodoCategory): Boolean = mutex.withLock {
+        editLocked(id, title, reminderAt, dueAt, false, importance, category)
+    }
 
     override suspend fun setSortMode(mode: TodoSortMode): Boolean =
         mutex.withLock { repository.setSortMode(mode) }
@@ -307,7 +369,8 @@ class TodoService internal constructor(
         direction: TodoMoveDirection,
         expectedNeighborId: String,
     ): Boolean = mutex.withLock {
-        repository.moveTask(id, direction, expectedNeighborId)
+        repository.byId(id)?.let(::visible) == true && repository.byId(expectedNeighborId)?.let(::visible) == true &&
+            repository.moveTask(id, direction, expectedNeighborId)
     }
 
     private suspend fun editLocked(
@@ -317,14 +380,16 @@ class TodoService internal constructor(
         dueAt: Long?,
         preserveExistingDueAt: Boolean,
         importance: TodoImportance? = null,
+        category: TodoCategory? = null,
     ): Boolean {
         val normalized = title.trim()
         if (normalized.isEmpty()) return false
-        val old = repository.byId(id) ?: return false
+        val old = repository.byId(id)?.takeIf(::visible) ?: return false
         val resolvedDueAt = if (preserveExistingDueAt) old.dueAt else dueAt
         // 纯改重要程度由服务在锁内识别：不增加 revision、不改提醒时间、不重建调度。
         if (
             importance != null &&
+            (category == null || category == old.category) &&
             normalized == old.title &&
             reminderAt == old.reminderAt &&
             resolvedDueAt == old.dueAt
@@ -351,6 +416,7 @@ class TodoService internal constructor(
                 firedAt = firedAt,
                 now = clock(),
                 importance = importance,
+                category = category,
             )
         } ?: return false
         notifyTasksChangedSafely()
@@ -377,6 +443,7 @@ class TodoService internal constructor(
     override suspend fun delete(id: String): TodoTask? = deleteWithOrder(id)?.task
 
     override suspend fun deleteWithOrder(id: String): TodoDeletedTask? = mutex.withLock {
+        if (repository.byId(id)?.let(::visible) != true) return@withLock null
         val deleted = repository.deleteWithOrder(id) ?: return@withLock null
         notifyTasksChangedSafely()
         alarms.cancel(id)
@@ -389,6 +456,7 @@ class TodoService internal constructor(
         restoreWithOrder(TodoDeletedTask(task = task))
 
     override suspend fun restoreWithOrder(deleted: TodoDeletedTask): Boolean = mutex.withLock {
+        if (!visible(deleted.task)) return@withLock false
         val restored = repository.restoreWithOrder(deleted, clock()) ?: return@withLock false
         notifyTasksChangedSafely()
         alarms.cancel(restored.id)
@@ -434,7 +502,7 @@ class TodoService internal constructor(
                     }
                 }
                 try {
-                    val incomplete = TodoOrdering.incomplete(repository.all(), clock())
+                    val incomplete = TodoOrdering.incomplete(repository.all().filter(::visible), clock())
                     TodoWidgetSnapshotResult.Ready(
                         tasks = incomplete.take(maxVisibleRows),
                         incompleteCount = incomplete.size,
@@ -452,7 +520,7 @@ class TodoService internal constructor(
         try {
             val now = clock()
             val access = accessProvider.current()
-            val tasks = repository.all()
+            val tasks = repository.all().filter(::visible)
             tasks.forEach { task ->
                 alarms.cancel(task.id)
                 when (val plan = TodoReminderPlanner.plan(task, now, access)) {
@@ -493,7 +561,7 @@ class TodoService internal constructor(
      */
     suspend fun onAlarm(taskId: String, revision: Int, now: Long = clock()) {
         mutex.withLock {
-            val task = repository.byId(taskId) ?: return@withLock
+            val task = repository.byId(taskId)?.takeIf(::visible) ?: return@withLock
             if (task.completed || task.reminderAt == null || task.reminderFiredAt != null) {
                 return@withLock
             }
@@ -509,6 +577,7 @@ class TodoService internal constructor(
 
     suspend fun onActionComplete(taskId: String, revision: Int) {
         mutex.withLock {
+            if (repository.byId(taskId)?.let(::visible) != true) return@withLock
             // 条件更新失败 = 旧动作/任务不存在；绝不再按 taskId 取消当前调度。
             repository.completeIfRevision(taskId, revision, clock()) ?: return@withLock
             notifyTasksChangedSafely()
@@ -519,6 +588,7 @@ class TodoService internal constructor(
 
     suspend fun onActionSnooze(taskId: String, revision: Int) {
         mutex.withLock {
+            if (repository.byId(taskId)?.let(::visible) != true) return@withLock
             val now = clock()
             val updated = repository.snoozeIfRevision(
                 id = taskId,
@@ -559,6 +629,7 @@ class TodoService internal constructor(
         revision: Int,
         completed: Boolean,
     ): TodoTask? = withContext(NonCancellable) {
+        if (repository.byId(id)?.let(::visible) != true) return@withContext null
         val updated = repository.setCompletedIfRevision(
             id = id,
             revision = revision,

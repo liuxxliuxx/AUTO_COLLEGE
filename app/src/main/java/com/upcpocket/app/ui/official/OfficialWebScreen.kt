@@ -21,7 +21,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.upcpocket.app.ui.components.GlassCard
 import com.upcpocket.app.ui.components.NavigationRow
@@ -37,7 +36,7 @@ import com.upcpocket.app.ui.components.CampusTopAppBar
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OfficialWebScreen(onBack: () -> Unit) {
-    val context = LocalContext.current
+    val openOfficial = rememberOfficialAction()
     var weChatHandoffLink by remember { mutableStateOf<OfficialLink?>(null) }
 
     Scaffold(
@@ -70,7 +69,7 @@ fun OfficialWebScreen(onBack: () -> Unit) {
                         OfficialRow(
                             link,
                             onOpen = {
-                                OfficialWebCatalog.activate(context, link) {
+                                openOfficial(link) {
                                     weChatHandoffLink = it
                                 }
                             },
@@ -95,7 +94,7 @@ fun OfficialWebScreen(onBack: () -> Unit) {
                         OfficialRow(
                             link,
                             onOpen = {
-                                OfficialWebCatalog.activate(context, link) {
+                                openOfficial(link) {
                                     weChatHandoffLink = it
                                 }
                             },

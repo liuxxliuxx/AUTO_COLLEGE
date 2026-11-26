@@ -5,6 +5,12 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import com.upcpocket.app.campus.CampusMiniProgram
+import com.upcpocket.app.campus.LocalCampusSession
+import com.upcpocket.app.plugin.ui.LocalCampusAccess
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Apps
@@ -41,6 +47,7 @@ data class OfficialLink(
      * 小程序参数或账号信息。
      */
     val weChatHandoff: WeChatReservationHandoff? = null,
+    val miniProgram: CampusMiniProgram? = null,
 )
 
 /**
@@ -86,6 +93,12 @@ object OfficialWebCatalog {
     )
 
     val learning: List<OfficialLink> = listOf(
+        OfficialLink(
+            title = "酷学途", subtitle = "微信小程序 · 课堂考勤",
+            url = "https://cj.upc.edu.cn/_t1048/2018/0603/c3727a154601/pagem.htm",
+            icon = Icons.Outlined.School, group = "学习", serviceId = "wechat.kuxuetu",
+            serviceCategory = UiCategory.STUDY, miniProgram = CampusMiniProgram.KUXUETU,
+        ),
         OfficialLink(
             title = "课表",
             subtitle = "周课表",
@@ -170,6 +183,12 @@ object OfficialWebCatalog {
 
     val life: List<OfficialLink> = listOf(
         OfficialLink(
+            title = "i石大", subtitle = "微信小程序 · 电子身份卡",
+            url = "https://app.upc.edu.cn/guide/wap/default/detail?id=123",
+            icon = Icons.Filled.Apps, group = "生活", serviceId = "wechat.campus_id",
+            serviceCategory = UiCategory.LIFE, miniProgram = CampusMiniProgram.ID_CARD,
+        ),
+        OfficialLink(
             title = "唐岛湾剩余电量",
             subtitle = "查询页",
             url = "http://dfcz.upc.edu.cn/ShiYou/Default.aspx",
@@ -246,6 +265,29 @@ object OfficialWebCatalog {
             Toast.makeText(context, "没有找到可用的浏览器", Toast.LENGTH_SHORT).show()
         } catch (_: SecurityException) {
             Toast.makeText(context, "系统未允许打开此网页", Toast.LENGTH_SHORT).show()
+        }
+    }
+}
+
+/** Used by the complete catalog, services and pinned home shortcuts. */
+@Composable
+internal fun rememberOfficialAction(): (OfficialLink, (OfficialLink) -> Unit) -> Unit {
+    val context = LocalContext.current
+    val campus = LocalCampusAccess.current
+    val session = LocalCampusSession.current
+    return remember(context, campus, session) {
+        { link, handoff ->
+            val open = {
+                val program = link.miniProgram
+                if (program != null && session != null) {
+                    session.launchMiniProgram(program)
+                } else {
+                    OfficialWebCatalog.activate(context, link, handoff)
+                    if (link.weChatHandoff == null) session?.external()
+                }
+                Unit
+            }
+            if (link.miniProgram == CampusMiniProgram.KUXUETU) open() else campus.request(open)
         }
     }
 }

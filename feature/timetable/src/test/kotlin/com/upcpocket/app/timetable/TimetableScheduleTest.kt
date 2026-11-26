@@ -34,6 +34,21 @@ class TimetableScheduleTest {
     }
 
     @Test
+    fun recordingWindowsSkipBreaksAndKeepSpecialSchoolHours() {
+        val meeting = base.copy(endPeriod = 2, periods = listOf(1, 2), sourcePeriods = listOf(1, 2))
+        val week = TimetableWeek(TimetableTerm("year", "term", base.date, 1, label = "学期"), 1,
+            (0L..6L).map(base.date::plusDays), listOf(meeting), 0)
+        fun at(hour: Int, minute: Int) = base.date.atTime(hour, minute).atZone(TIMETABLE_ZONE).toInstant().toEpochMilli()
+        val expected = listOf(at(8, 0) to at(8, 45), at(8, 50) to at(9, 35))
+        assertEquals(expected, week.occurrences().single().recordingPeriods)
+        assertEquals(expected, week.copy(meetings = listOf(meeting.copy(courseTime = "08:00–09:35"))).occurrences().single().recordingPeriods)
+        val custom = week.copy(meetings = listOf(meeting.copy(courseTime = "08:05–09:30")))
+        assertEquals(listOf(at(8, 5) to at(9, 30)), custom.occurrences().single().recordingPeriods)
+        val split = meeting.copy(courseTime = "08:00–11:30", sourcePeriods = listOf(1, 2, 4))
+        assertEquals(expected, week.copy(meetings = listOf(split)).occurrences().single().recordingPeriods)
+    }
+
+    @Test
     fun `response course time wins over period lookup`() {
         val meeting = base.copy(courseTime = "08:05~09:30")
         assertEquals("08:05–09:30", UpcTimetableSchedule.range(meeting)?.label)

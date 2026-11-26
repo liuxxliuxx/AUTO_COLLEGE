@@ -16,8 +16,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TodoTaskOrderEntity::class,
         TodoOrderStateEntity::class,
         PersonalScheduleEntity::class,
+        TodoImport::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class TodoDatabase : RoomDatabase() {
@@ -27,6 +28,7 @@ abstract class TodoDatabase : RoomDatabase() {
     abstract fun orderDao(): TodoOrderDao
 
     abstract fun personalScheduleDao(): PersonalScheduleDao
+    abstract fun importDao(): TodoImportDao
 
     companion object {
         const val DB_NAME = "upcpocket-todo.db"
@@ -39,13 +41,27 @@ abstract class TodoDatabase : RoomDatabase() {
                 context.applicationContext,
                 TodoDatabase::class.java,
                 DB_NAME,
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
                 .also { instance = it }
         }
 
         val MIGRATION_1_2: Migration = object : Migration(1, 2) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("ALTER TABLE `todo_tasks` ADD COLUMN `dueAt` INTEGER")
+            }
+        }
+
+        val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE todo_tasks ADD COLUMN category TEXT")
+                database.execSQL("ALTER TABLE todo_tasks ADD COLUMN imported INTEGER NOT NULL DEFAULT 0")
+                database.execSQL("ALTER TABLE todo_tasks ADD COLUMN schoolOwner TEXT")
+                database.execSQL(
+                    "CREATE TABLE todo_imports (owner TEXT NOT NULL, source TEXT NOT NULL, " +
+                        "scope TEXT NOT NULL, externalId TEXT NOT NULL, taskId TEXT NOT NULL, " +
+                        "PRIMARY KEY(owner, source, scope, externalId))",
+                )
+                database.execSQL("CREATE UNIQUE INDEX index_todo_imports_taskId ON todo_imports(taskId)")
             }
         }
 

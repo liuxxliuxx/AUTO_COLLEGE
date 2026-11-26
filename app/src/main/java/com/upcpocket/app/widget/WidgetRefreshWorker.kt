@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.upcpocket.app.core.AppGraph
+import com.upcpocket.app.campus.CampusNetwork
 import com.upcpocket.app.platform.RefreshInvalidatedException
 import com.upcpocket.app.platform.diagnostics.DiagnosticAction
 import com.upcpocket.app.platform.diagnostics.DiagnosticModule
@@ -73,6 +74,14 @@ class WidgetRefreshWorker(
         started: Long,
     ) {
         try {
+            if (!CampusNetwork.ready(applicationContext)) {
+                state.setError(kind, "等待校园网或学校 VPN")
+                Diagnostics.record(
+                    module = kind.diagnosticModule(), action = DiagnosticAction.WORKER_SKIP,
+                    result = DiagnosticResult.SKIPPED, reason = DiagnosticReason.NETWORK,
+                )
+                return
+            }
             var pluginAvailable = true
             withTimeout(NETWORK_BUDGET_MS) {
                 when (kind) {

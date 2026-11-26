@@ -40,6 +40,14 @@ class DirectCardBalanceTest {
 
     private val recorder = CardDiagnosticRecorder()
 
+    @Test
+    fun lowBalanceUsesTheDisplayedTotalAndIsStrictlyBelowThirty() {
+        val low = DirectCardSnapshot("owner", "student", 1, 2_009L, 990L, 100L)
+        assertTrue(low.belowLowBalanceThreshold)
+        assertFalse(low.copy(transitionCents = 991L).belowLowBalanceThreshold)
+        assertFalse(low.copy(balanceCents = 3_001L).belowLowBalanceThreshold)
+    }
+
     @After
     fun detachDiagnostics() {
         Diagnostics.install(null)

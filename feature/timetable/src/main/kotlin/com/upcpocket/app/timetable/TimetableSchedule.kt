@@ -63,6 +63,16 @@ internal object UpcTimetableSchedule {
 
     fun label(meeting: TimetableMeeting): String? = range(meeting)?.label
 
+    fun recordingRanges(meeting: TimetableMeeting, span: TimetableClockRange?): List<TimetableClockRange> {
+        if (span == null) return emptyList()
+        val periods = meeting.periods.map { period(it) ?: return listOf(span) }
+        if (periods.first().startMinute == span.startMinute && periods.last().endMinute == span.endMinute) return periods
+        // Non-contiguous meetings are split by the parser but retain the original course_time.
+        val source = meeting.sourcePeriods.map { period(it) ?: return listOf(span) }
+        if (source.minOf { it.startMinute } == span.startMinute && source.maxOf { it.endMinute } == span.endMinute) return periods
+        return listOf(span)
+    }
+
     private val COURSE_TIME = Regex(
         """(\d{1,2})\s*[:：]\s*(\d{2})\s*[~～\-–—]\s*(\d{1,2})\s*[:：]\s*(\d{2})""",
     )

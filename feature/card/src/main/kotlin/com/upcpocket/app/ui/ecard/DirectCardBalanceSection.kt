@@ -45,6 +45,7 @@ import com.upcpocket.app.data.ecard.CardBindingAvailability
 import com.upcpocket.app.data.ecard.DirectCardSnapshot
 import com.upcpocket.app.platform.AccountMask
 import com.upcpocket.app.platform.RefreshInvalidatedException
+import com.upcpocket.app.plugin.ui.LocalCampusAccess
 import com.upcpocket.app.ui.components.GlassCard
 import com.upcpocket.app.ui.components.IconBadge
 import java.time.Instant
@@ -82,6 +83,7 @@ fun DirectCardBalanceSection(
     var fresh by remember { mutableStateOf(false) }
     var showDetails by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val campus = LocalCampusAccess.current
 
     LaunchedEffect(Unit) {
         try {
@@ -215,7 +217,7 @@ fun DirectCardBalanceSection(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Button(
-                        onClick = ::query,
+                        onClick = { campus.request(::query) },
                         enabled = !loading && !querying,
                         modifier = Modifier
                             .weight(1f)

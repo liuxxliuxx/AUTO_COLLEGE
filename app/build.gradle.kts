@@ -181,6 +181,7 @@ dependencies {
     implementation(project(":feature:library"))
     implementation(project(":feature:focus"))
     implementation(project(":feature:timetable"))
+    implementation(project(":feature:recording"))
     implementation(project(":feature:grades"))
     implementation(project(":feature:todo"))
     implementation(project(":feature:shiguang"))
@@ -216,6 +217,7 @@ dependencies {
 
     // 桌面组件：校园卡只读周期更新、课表本地时刻重绘，以及电量手动刷新。
     implementation(libs.androidx.work.runtime.ktx)
+    implementation("androidx.webkit:webkit:1.12.1")
 
     // 已移除的上游依赖，当前功能不需要：
     //  · androidx.security.crypto（当前凭据/会话使用自有 Keystore + AtomicFile 格式，不依赖 Tink）

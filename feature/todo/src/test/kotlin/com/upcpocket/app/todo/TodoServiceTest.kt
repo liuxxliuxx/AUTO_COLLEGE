@@ -34,6 +34,24 @@ import org.junit.Test
 class TodoServiceTest {
 
     @Test
+    fun schoolItemsDisappearWhenOwnerChangesAndOldActionsAreRejected() = runTest {
+        val harness = Harness()
+        val owner = MutableStateFlow<String?>("first")
+        harness.service.bindSchoolOwner(owner) { owner.value }
+        val manual = harness.service.add("本机", null)
+        val school = manual.copy(id = "school", title = "上课", imported = true, schoolOwner = "first")
+        harness.repository.insert(school)
+        assertEquals(2, harness.service.tasks.first().size)
+        owner.value = null
+        assertEquals(listOf(manual.id), harness.service.snapshot.first().tasks.map { it.id })
+        assertNull(harness.service.setCompletedIfRevision(school.id, school.revision, true))
+        owner.value = "second"
+        assertFalse(harness.service.edit(school.id, "无权修改", null))
+        assertNull(harness.service.delete(school.id))
+        assertFalse(harness.service.restore(school))
+    }
+
+    @Test
     fun `stale complete snooze and alarm do not cancel the current revision`() = runTest {
         val harness = Harness()
         val reminderAt = harness.now + 60_000

@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -17,8 +18,7 @@ import kotlinx.coroutines.launch
  * 启动只做宿主级工作：装配插件、让已激活插件做轻量初始化、恢复各自可恢复状态。
  * 具体 feature 是否初始化由激活插件决定；未注册/未激活的 feature 不会收到回调。
  *
- * 桌面存在组件时，WorkManager 保留校园卡只读余额自动更新与课表本地重绘。
- * 不恢复上游宿舍电量采样，不周期登录 CAS 或拉取课表。
+ * 恢复本人账号及待办归属后，登记独立于桌面组件的课表、余额和已启用的学习平台任务。
  */
 class UpcPocketApp : Application() {
 
@@ -27,10 +27,14 @@ class UpcPocketApp : Application() {
     override fun onCreate() {
         super.onCreate()
         AppGraph.init(this)
+        com.upcpocket.app.recording.ClassroomAudio.host = com.upcpocket.app.smart.PocketRecordingHost
         // 诊断 sink 在所有 feature 之前安装；release 也启用，不依赖 BuildConfig.DEBUG。
         AppGraph.installDiagnostics()
         AppGraph.startPlugins()
         AppGraph.notifyPluginsCreated()
+        AppGraph.todoStoreOrNull?.bindSchoolOwner(
+            AppGraph.account.accountReference.map { it?.accountId?.value }
+        ) { AppGraph.account.accountReference.value?.accountId?.value }
 
         // 仅调试包开启 WebView 远程调试，便于核对图书馆的官方登录页；
         // release 包不会开启，也不暴露任何页面内容。
@@ -41,6 +45,14 @@ class UpcPocketApp : Application() {
         appScope.launch {
             AppGraph.account.restore()
             AppGraph.restorePlugins()
+            AppGraph.account.accountReference.value?.let { ref ->
+                kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    com.upcpocket.app.recording.RecordingJobs.recover(this@UpcPocketApp, ref.accountId.value)
+                }
+            }
+            com.upcpocket.app.smart.CampusSync.schedule(this@UpcPocketApp)
+            com.upcpocket.app.ui.learning.ZhihuishuSync.schedule(this@UpcPocketApp)
+            com.upcpocket.app.smart.CampusSync.catchUp(this@UpcPocketApp)
             WidgetUpdates.requestTodo(this@UpcPocketApp)
             WidgetAutoRefresh.reconcile(this@UpcPocketApp)
         }
@@ -61,6 +73,7 @@ class UpcPocketApp : Application() {
         // 组件立即撤下旧身份数值，不等待新账号查询成功。
         appScope.launch {
             AppGraph.account.state.collect { state ->
+                com.upcpocket.app.recording.ClassRecordingService.refresh()
                 // 有完整有效学号的统一账号成立后，旧版明文草稿不再是任何数据源；
                 // 即使余额插件未激活也在这里删除，避免遗留明文。
                 if (state.isCredentialSaved && state.studentIdAvailable) {
@@ -69,11 +82,12 @@ class UpcPocketApp : Application() {
                 runCatching { AppGraph.prepareCardForAccount() }
                 AppGraph.requestCardWidgetUpdate()
                 AppGraph.requestTimetableWidgetUpdate()
+                WidgetUpdates.requestTodo(this@UpcPocketApp)
                 WidgetAutoRefresh.reconcile(this@UpcPocketApp)
             }
         }
 
-        // 课表查询成功/缓存落地后只重绘桌面组件，不额外联网。自动更新也只读本地。
+        // 课表查询成功后，此订阅只重绘桌面组件。
         appScope.launch {
             val service = AppGraph.timetableServiceOrNull ?: return@launch
             service.state.collect { state ->

@@ -6,9 +6,13 @@
          不接入自建认证代理；默认不保存凭据。只有用户在“首页 → 设置 → 学校账号”主动保存时，
          当前一个学校账号密码才用独立 Keystore alias 的 AES-GCM 密文写入 noBackup 目录；
          课表会话使用另一个独立 alias 加密，页面/组件不读取密码。
-         存在校园卡组件时周期只读余额，课表自动更新只重绘本地缓存、不周期登录学校；
+         按账号每半日刷新余额及每日同步课表，桌面课表只消费本机缓存；
          明文网络只在 res/xml/network_security_config.xml 里对已核实主机放开。 -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- 仅用于“检查更新 → 下载校验完成 → 用户在系统界面确认安装”。不静默安装。 -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -20,6 +24,7 @@
     <queries>
         <!-- 仅用于用户主动选择的微信分享/启动，不查询全部安装应用。 -->
         <package android:name="com.tencent.mm" />
+        <package android:name="com.topsec.topsap" />
         <!-- 仅解析系统 APK 安装器；不会查询其他应用。 -->
         <intent>
             <action android:name="android.intent.action.VIEW" />
@@ -57,6 +62,17 @@
         android:usesCleartextTraffic="false"
         android:supportsRtl="true"
         android:theme="@style/Theme.UpcPocket">
+
+        <activity android:name=".smart.SmartCampusActivity" android:exported="false" />
+        <service android:name=".campus.CampusNavigationService" android:label="校园入口导航"
+            android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/campus_navigation_service" />
+        </service>
+        <service android:name=".smart.QqTodoListener" android:label="QQ 回消息待办"
+            android:exported="false" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
+        </service>
 
         <activity
             android:name=".MainActivity"

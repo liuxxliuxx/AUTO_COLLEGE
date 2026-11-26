@@ -177,6 +177,9 @@ object AppGraph {
         // 旧队列在写入前被丢弃。清理失败不能阻塞退出。
         runCatching { diagnostics.clearForAccountChange() }
         var failure: AccountInvalidationFailure? = null
+        if (!com.upcpocket.app.ui.learning.ZhihuishuSync.invalidate(appContext)) {
+            failure = AccountInvalidationFailure.PERSONAL_DATA_CLEAR_FAILED
+        }
         val recharge = activePlugins.capability(CardCapabilities.recharge)
         val rechargeCleared = if (recharge != null) recharge.invalidateForAccountChange(request.scope)
             else request.scope != AccountDataScope.PERSONAL_DATA || CardRechargeService.clearStoredData(appContext.noBackupFilesDir)
@@ -223,6 +226,9 @@ object AppGraph {
             failure = AccountInvalidationFailure.PERSONAL_DATA_CLEAR_FAILED
         }
         if (request.scope == AccountDataScope.PERSONAL_DATA) {
+            if (runCatching { com.upcpocket.app.smart.CampusSync.clearSchoolData(appContext) }.isFailure) {
+                failure = AccountInvalidationFailure.PERSONAL_DATA_CLEAR_FAILED
+            }
             // 先取消旧组件的排队任务并清掉旧刷新状态，再删除个人缓存。
             WidgetWork.cancel(appContext, WidgetKind.CARD)
             WidgetStateStore(appContext).clear(WidgetKind.CARD)

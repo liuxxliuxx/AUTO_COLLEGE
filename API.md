@@ -156,3 +156,10 @@ Todo 新增 `pendingCreateRequest: StateFlow<String?>`、`openCreate(): String`�
 边界返回固定错误或清晰异常语义，禁止用任意上游自由文本作为公共错误或诊断。空值表示的不可用、未查过或条件更新失败，以对应接口定义为准；不能跨接口假设 null 等于成功空集合。异步结果在最终提交前重新核对上下文。
 
 修改契约后，按 [CONTRIBUTING](CONTRIBUTING.md) 运行受影响生产者/消费者验证及模块边界；本机/Mock、设备和真实校园证据分别记录。公开面变化同步本文；重大边界变化记录 ADR，避免以一次接口整理扩大产品或学校写操作权限。
+## AUTO_COLLEGE 智能校园增量
+
+`TimetableService.cachedClasses(date)` 读取指定上海日期的本机课段。`open(online = false)`、`selectTerm(term, online = false)` 和 `selectWeek(week, online = false)` 均可只读缓存。后台按日调用 `syncCurrentWeek()`，独立于前台选周。校园卡每 12 小时同步一次，移除最后一个校园卡组件后仍按同一周期执行。[课表服务](feature/timetable/src/main/kotlin/com/upcpocket/app/timetable/TimetableService.kt) · [宿主调度](app/src/main/java/com/upcpocket/app/smart/CampusSync.kt)
+
+`TodoStore.importItems` 以来源、归属、范围和外部条目标识合并任务，提交前检查账号。`RecordingHost` 提供课段读取和录音考试导入入口。`LocalCampusAccess` 在实际前台入口通过网络检查后继续用户操作，后台通过 `CampusNetwork.ready` 检查网络。[ADR 011](docs/adr/011-smart-campus.md)
+
+智慧树机构登录由 `core:upc-auth` 内的 `ZhihuishuInstitutionAuth` 处理。Android 实现参考 AUTO_COURSE 的机构单点登录流程，按本次认证逐跳校验目标。智慧树的学生课程及考试由宿主在独立 WebView 配置中只读获取。[认证适配](core/upc-auth/src/main/kotlin/com/upcpocket/app/upcauth/ZhihuishuInstitutionAuth.kt) · [参考项目](https://github.com/liuxxliuxx/AUTO_COURSE)

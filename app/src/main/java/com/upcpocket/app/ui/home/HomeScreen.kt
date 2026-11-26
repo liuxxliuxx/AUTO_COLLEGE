@@ -31,7 +31,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -64,6 +63,7 @@ import com.upcpocket.app.ui.learning.LearningPlatformCatalog
 import com.upcpocket.app.ui.nav.filledIcon
 import com.upcpocket.app.ui.official.OfficialLink
 import com.upcpocket.app.ui.official.OfficialWebCatalog
+import com.upcpocket.app.ui.official.rememberOfficialAction
 import com.upcpocket.app.ui.theme.LocalUiStyle
 import java.time.Duration
 import java.time.LocalDate
@@ -140,7 +140,7 @@ fun HomeScreen(
     personalAgendaHome: (@Composable () -> Unit)? = null,
     homeAnniversary: HomeAnniversarySettings = HomeAnniversarySettings(),
 ) {
-    val context = LocalContext.current
+    val openOfficial = rememberOfficialAction()
     val today = rememberCampusDate()
     val dockClearance = LocalDockClearance.current
     val scrollState = rememberScrollState()
@@ -166,7 +166,7 @@ fun HomeScreen(
         onOpenServices,
         onOpenOfficialWeb,
         onOpenLearningPlatforms,
-        context,
+        openOfficial,
     ) {
         buildList {
             pinnedEntries.forEach { entry ->
@@ -183,7 +183,7 @@ fun HomeScreen(
                     QuickAction(
                         title = officialWebQuickActionTitle(link.title, pinnedEntryTitles),
                         icon = link.icon,
-                        onClick = { OfficialWebCatalog.open(context, link) },
+                        onClick = { openOfficial(link) {} },
                     ),
                 )
             }

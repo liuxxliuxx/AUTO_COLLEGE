@@ -8,6 +8,10 @@
 package com.upcpocket.app.ui.nav
 
 import android.os.Build
+import com.upcpocket.app.campus.CampusAccessHost
+import com.upcpocket.app.campus.CampusRoute
+import com.upcpocket.app.campus.requiresCampusRoute
+import com.upcpocket.app.smart.SmartCampusScreen
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -91,7 +95,6 @@ import com.upcpocket.app.data.prefs.UiPrefs
 import com.upcpocket.app.designsystem.DarkMode
 import com.upcpocket.app.designsystem.UiStyle
 import com.upcpocket.app.focus.FOCUS_MAIN_ROUTE
-import com.upcpocket.app.plugin.ui.LocalDockClearance
 import com.upcpocket.app.plugin.ui.LocalPluginPageActive
 import com.upcpocket.app.plugin.ui.PluginBottomNav
 import com.upcpocket.app.plugin.ui.PluginPage
@@ -477,7 +480,7 @@ fun AppNav(
     val dockBackdrop = if (drawDock && opticalDock) glassThemeBackdrop() else null
     val rootContainerColor = appScaffoldContainerColor()
 
-    CompositionLocalProvider(LocalDockClearance provides dockClearance) {
+    CampusAccessHost(currentRoute, pagerState.settledPage, dockClearance) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -634,6 +637,8 @@ fun AppNav(
                                 ) {
                                     page.content(pageHost)
                                 }
+                            } else if (requiresCampusRoute(page.routeId.value)) {
+                                CampusRoute(onBack = { navController.popBackStack() }) { page.content(pageHost) }
                             } else {
                                 page.content(pageHost)
                             }
@@ -672,6 +677,7 @@ fun AppNav(
                         onOpenWidgets = { navController.navigate(AppRoutes.WIDGETS) },
                         onOpenOfficialWeb = { navController.navigate(AppRoutes.OFFICIAL_WEB) },
                         onOpenAbout = { navController.navigate(AppRoutes.ABOUT) },
+                        onOpenSmartCampus = { navController.navigate(AppRoutes.SMART_CAMPUS) },
                     )
                 }
                 composable(AppRoutes.ACCOUNT) {
@@ -708,6 +714,9 @@ fun AppNav(
                 }
                 composable(AppRoutes.ABOUT) {
                     AboutScreen(onBack = { navController.popBackStack() })
+                }
+                composable(AppRoutes.SMART_CAMPUS) {
+                    SmartCampusScreen(onBack = { navController.popBackStack() })
                 }
             }
 
