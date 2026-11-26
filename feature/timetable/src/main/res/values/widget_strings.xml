@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_timetable_title">今日课表</string>
+    <string name="widget_timetable_description">随上下课和日期自动更新今日课程；默认 2×2，可拉宽到 4×2</string>
+    <string name="widget_timetable_glass_title">今日课表 · 玻璃版</string>
+    <string name="widget_timetable_glass_description">今日课表组件，固定静态玻璃外观</string>
+    <string name="widget_refresh_timetable">刷新课表组件</string>
+
+    <!-- 仅用于系统组件选择器的静态预览；任何真实更新都会覆盖这些占位。 -->
+    <string name="widget_timetable_preview_date">今天</string>
+    <string name="widget_timetable_preview_status">下一堂</string>
+    <string name="widget_timetable_preview_course">课程安排</string>
+    <string name="widget_timetable_preview_time">08:00–09:35</string>
+    <string name="widget_timetable_preview_location">教学楼</string>
+    <string name="widget_timetable_preview_footer">更新后显示</string>
+
+    <string name="widget_timetable_no_account">未绑定学校账号</string>
+    <string name="widget_timetable_no_account_hint">在设置中绑定后显示</string>
+    <string name="widget_timetable_loading">正在恢复账号</string>
+    <string name="widget_timetable_loading_hint">稍后自动显示课表</string>
+    <string name="widget_timetable_cleanup">账号清理中</string>
+    <string name="widget_timetable_cleanup_hint">完成前不显示旧课表</string>
+    <string name="widget_timetable_needs_sync">课表尚未同步</string>
+    <string name="widget_timetable_needs_sync_hint">打开应用同步一次</string>
+    <string name="widget_timetable_outside_term">今天不在教学周</string>
+    <string name="widget_timetable_outside_term_hint">查看学期安排请打开课表</string>
+    <string name="widget_timetable_empty">今天没有课</string>
+    <string name="widget_timetable_empty_hint">课表已同步</string>
+    <string name="widget_timetable_stale">课表不是今天</string>
+    <string name="widget_timetable_stale_hint">打开应用同步后再看</string>
+    <string name="widget_timetable_unknown">时间待确认</string>
+
+    <string name="widget_timetable_status_current">上课中</string>
+    <string name="widget_timetable_remaining">剩 %d 分钟</string>
+    <string name="widget_timetable_status_next">下一堂</string>
+    <string name="widget_timetable_status_ended">已结束</string>
+    <string name="widget_timetable_status_unknown">时间待确认</string>
+    <string name="widget_timetable_status_empty">无课</string>
+    <string name="widget_timetable_status_error">未同步</string>
+    <string name="widget_timetable_status_stale">不是今天</string>
+    <string name="widget_timetable_status_no_account">未绑定</string>
+    <string name="widget_timetable_status_loading">恢复中</string>
+    <string name="widget_timetable_status_cleanup">清理中</string>
+    <string name="widget_timetable_status_outside_term">学期外</string>
+    <string name="widget_timetable_failed_compact">更新失败 · 显示缓存</string>
+    <string name="widget_timetable_upcoming_header">后续课程</string>
+    <string name="widget_timetable_earlier_header">今日其余课程</string>
+    <string name="widget_timetable_upcoming_more">还有 %d 节 · 点击查看</string>
+
+    <!-- 今明课表：独立 Provider，两列各自表达真实覆盖状态，不新增持久化。 -->
+    <string name="widget_timetable_tt_title">今明课表</string>
+    <string name="widget_timetable_tt_description">显示今天与明天已同步课程的节次和名称；默认 4×2，可缩放</string>
+    <string name="widget_timetable_tt_today">今天</string>
+    <string name="widget_timetable_tt_tomorrow">明天</string>
+    <!-- 仅用于 Launcher 的静态预览；真实更新会覆盖为本地缓存或真实状态。 -->
+    <string name="widget_timetable_tt_preview_course">课程安排</string>
+
+    <string name="widget_timetable_tt_day_empty">无课</string>
+    <string name="widget_timetable_tt_day_unsynced">未同步</string>
+    <string name="widget_timetable_tt_day_outside_term">学期外</string>
+    <string name="widget_timetable_tt_day_conflict">存在冲突</string>
+    <string name="widget_timetable_tt_day_read_error">读取失败</string>
+
+    <string name="widget_timetable_tt_state_no_account">未绑定学校账号</string>
+    <string name="widget_timetable_tt_state_no_account_hint">在设置中绑定后显示</string>
+    <string name="widget_timetable_tt_state_loading">正在恢复账号</string>
+    <string name="widget_timetable_tt_state_loading_hint">稍后自动显示课表</string>
+    <string name="widget_timetable_tt_state_cleanup">账号清理中</string>
+    <string name="widget_timetable_tt_state_cleanup_hint">完成前不显示旧课表</string>
+    <string name="widget_timetable_tt_state_reading">正在读取课表缓存</string>
+    <string name="widget_timetable_tt_state_reading_hint">稍后自动显示</string>
+    <string name="widget_timetable_tt_state_read_error">本机课表读取失败</string>
+    <string name="widget_timetable_tt_state_read_error_hint">打开课表页重试</string>
+    <string name="widget_timetable_tt_state_unavailable">课表功能不可用</string>
+    <string name="widget_timetable_tt_state_unavailable_hint">打开应用后重试</string>
+
+    <!-- 本周课表：独立 Provider，与今日组件共用本地缓存与调度，不新增持久化。 -->
+    <string name="widget_timetable_week_title">本周课表</string>
+    <string name="widget_timetable_week_description">显示本周周日至周六的已同步课程；缺日、冲突与未同步分别标注</string>
+    <string name="widget_timetable_week_preview_range">11月16日 – 11月22日</string>
+    <string name="widget_timetable_week_preview_day">周日 16</string>
+
+    <string name="widget_timetable_week_day_empty">无课</string>
+    <string name="widget_timetable_week_day_unsynced">未同步</string>
+    <string name="widget_timetable_week_day_outside_term">学期外</string>
+    <string name="widget_timetable_week_day_conflict">存在冲突</string>
+
+    <string name="widget_timetable_week_empty_footer">全周无课 · 已同步</string>
+    <string name="widget_timetable_week_partial_footer">部分日期未同步 · 点开查看</string>
+    <string name="widget_timetable_week_conflict_footer">存在冲突 · 点开查看</string>
+    <string name="widget_timetable_week_open_footer">点开查看完整课表</string>
+
+    <string name="widget_timetable_week_state_no_account">未绑定学校账号</string>
+    <string name="widget_timetable_week_state_no_account_hint">在设置中绑定后显示</string>
+    <string name="widget_timetable_week_state_loading">正在恢复账号</string>
+    <string name="widget_timetable_week_state_loading_hint">稍后自动显示课表</string>
+    <string name="widget_timetable_week_state_cleanup">账号清理中</string>
+    <string name="widget_timetable_week_state_cleanup_hint">完成前不显示旧课表</string>
+    <string name="widget_timetable_week_state_reading">正在读取课表缓存</string>
+    <string name="widget_timetable_week_state_reading_hint">稍后自动显示</string>
+    <string name="widget_timetable_week_state_needs_sync">本周课表尚未同步</string>
+    <string name="widget_timetable_week_state_needs_sync_hint">打开应用同步一次</string>
+    <string name="widget_timetable_week_state_conflict">本周缓存存在冲突</string>
+    <string name="widget_timetable_week_state_conflict_hint">打开课表刷新后查看</string>
+    <string name="widget_timetable_week_state_read_error">本机课表读取失败</string>
+    <string name="widget_timetable_week_state_read_error_hint">打开课表页重试</string>
+    <string name="widget_timetable_week_state_outside_term">本周不在教学周</string>
+    <string name="widget_timetable_week_state_outside_term_hint">查看学期安排请打开课表</string>
+</resources>
